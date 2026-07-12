@@ -5,6 +5,65 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const deepClone = (o) => JSON.parse(JSON.stringify(o));
 const STORE_KEY = "craftly:projects";
+const ASSET_DB = "craftly-assets";
+const ASSET_STORE = "generated";
+let generatedDrafts = [];
+
+function openAssetDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(ASSET_DB, 1);
+    req.onupgradeneeded = () => {
+      const store = req.result.createObjectStore(ASSET_STORE, { keyPath: "id" });
+      store.createIndex("created", "created"); store.createIndex("prompt", "prompt");
+    };
+    req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+  });
+}
+async function saveGeneratedAsset(asset) {
+  const db = await openAssetDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(ASSET_STORE, "readwrite"); tx.objectStore(ASSET_STORE).put(asset);
+    tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+async function listGeneratedAssets() {
+  const db = await openAssetDb();
+  const rows = await new Promise((resolve, reject) => {
+    const req = db.transaction(ASSET_STORE).objectStore(ASSET_STORE).getAll();
+    req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+  });
+  db.close(); return rows.sort((a, b) => b.created - a.created).slice(0, 100);
+}
+
+async function cutGeneratedSheet(src, prompt, model) {
+  const img = new Image(); img.src = src; await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+  const assets = [], batch = "g" + Date.now().toString(36);
+  for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) {
+    const c = document.createElement("canvas"); c.width = img.naturalWidth / 2; c.height = img.naturalHeight / 2;
+    c.getContext("2d").drawImage(img, col * c.width, row * c.height, c.width, c.height, 0, 0, c.width, c.height);
+    assets.push({ id: `${batch}-${row * 2 + col + 1}`, batch, prompt, model, created: Date.now(), width: c.width, height: c.height, src: c.toDataURL("image/png"), origin: "generated", selected: false });
+  }
+  return assets;
+}
+
+function addLibraryAsset(asset) {
+  const w = Math.min(doc.size.w, doc.size.h) * 0.46;
+  addElement({ type: "image", x: 0, y: 0, w, h: w * asset.height / asset.width, rot: 0, opacity: 1, locked: false,
+    props: { src: asset.src, fit: "contain", radius: 0, assetId: asset.id, prompt: asset.prompt } });
+}
+async function importLibraryFiles(files, onDone) {
+  const accepted = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+  let imported = 0;
+  for (const file of [...files].slice(0, 20)) {
+    if (!accepted.includes(file.type) || file.size > 5 * 1024 * 1024) continue;
+    const src = await new Promise((resolve, reject) => { const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file); });
+    const dims = await new Promise((resolve, reject) => { const i=new Image();i.onload=()=>resolve([i.naturalWidth,i.naturalHeight]);i.onerror=reject;i.src=src; });
+    await saveGeneratedAsset({ id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,7), batch:null, prompt:file.name, model:null, created:Date.now(), width:dims[0], height:dims[1], src, origin:"imported", provenance:{ filename:file.name, license:"user-provided", source:null } });
+    imported++;
+  }
+  onDone(imported);
+}
 
 /* ────────── document state ────────── */
 const doc = {
@@ -1071,6 +1130,7 @@ function applyTemplate(t) {
 function panelElements(filter = "") {
   drawerInner.innerHTML = "";
   drawerInner.appendChild(panSearch("Search shapes, graphics, photos", (v) => panelElements(v)));
+  if (!filter) renderElementGenerator();
   const match = (n) => n.toLowerCase().includes(filter);
 
   const lineDefs = [
@@ -1142,6 +1202,41 @@ function panelElements(filter = "") {
     }
     drawerInner.appendChild(pg);
   }
+}
+
+function renderElementGenerator() {
+  const box = document.createElement("section"); box.className = "element-generator";
+  box.innerHTML = `<div class="generator-heading"><span>Generate elements</span><small>4 coordinated options</small></div><div class="generator-input"><input maxlength="600" placeholder="e.g. minimal botanical icons"><button>Generate</button></div><div class="generator-status" aria-live="polite"></div><div class="generated-grid"></div>`;
+  const input = $("input", box), button = $("button", box), status = $(".generator-status", box), grid = $(".generated-grid", box);
+  const renderCards = (items, saved = false) => {
+    grid.innerHTML = "";
+    for (const asset of items) {
+      const card = document.createElement("button"); card.className = "generated-card"; card.title = saved ? "Add saved element" : "Save and add element";
+      card.innerHTML = `<img src="${asset.src}" alt="Generated option"><span>${saved ? "Use" : "Choose"}</span>`;
+      card.addEventListener("click", async () => {
+        if (!saved) { asset.selected = true; await saveGeneratedAsset(asset); status.textContent = "Saved to your element library"; }
+        addLibraryAsset(asset);
+      }); grid.appendChild(card);
+    }
+  };
+  button.addEventListener("click", async () => {
+    const prompt = input.value.trim(); if (prompt.length < 3) { status.textContent = "Describe what you want to generate"; return; }
+    button.disabled = true; button.textContent = "Generating…"; status.textContent = "Creating one coordinated sheet, then cutting four options…"; grid.innerHTML = "";
+    try {
+      const response = await fetch("/api/generate-elements", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || "Generation failed");
+      generatedDrafts = await cutGeneratedSheet(data.sheet, prompt, data.model); renderCards(generatedDrafts); status.textContent = "Choose any option to save and add it";
+    } catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; button.textContent = "Generate"; }
+  });
+  drawerInner.appendChild(box);
+  const saved = document.createElement("section"); saved.className = "saved-elements"; saved.innerHTML = `<div class="pan-h"><span>Your asset library</span><button class="see-all import-asset">Import</button></div><input class="asset-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" multiple hidden><div class="generated-grid"><small class="loading-assets">Loading…</small></div>`; drawerInner.appendChild(saved);
+  const fileInput=$(".asset-file-input",saved);$(".import-asset",saved).addEventListener("click",()=>fileInput.click());fileInput.addEventListener("change",()=>importLibraryFiles(fileInput.files,(count)=>{toast(`${count} asset${count===1?"":"s"} imported`);if(ui.panel==="elements")panelElements();}));
+  listGeneratedAssets().then((items) => {
+    if (!saved.isConnected) return; const target = $(".generated-grid", saved); grid.removeAttribute("data-saved");
+    if (!items.length) { target.innerHTML = `<div class="empty-note">Chosen generations will appear here across projects.</div>`; return; }
+    target.innerHTML = ""; for (const asset of items.slice(0, 8)) { const card=document.createElement("button");card.className="generated-card";card.title="Add saved element";card.innerHTML=`<img src="${asset.src}" alt="${escapeHtml(asset.prompt)}"><span>Use</span>`;card.addEventListener("click",()=>addLibraryAsset(asset));target.appendChild(card); }
+  }).catch(() => { if (saved.isConnected) $(".generated-grid", saved).innerHTML = `<div class="empty-note">Asset storage is unavailable in this browser.</div>`; });
 }
 
 /* ── Background library ── */

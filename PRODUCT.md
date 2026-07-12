@@ -33,6 +33,7 @@ Playful, empowering, effortless. Brand identity: lowercase gradient wordmark (cy
 3. **Familiarity is the feature** — follow the Canva-established vocabulary exactly (left rail → drawer → canvas → context toolbar) so users already know how to use it.
 4. **Never lose work** — autosave to localStorage on every change; undo always available.
 5. **Every control has all its states** — hover, active, selected, disabled, across both light home and dark editor.
+6. **Curation before accumulation** — generated material becomes reusable library content only after an explicit user choice, with prompt and model provenance retained.
 
 ## Accessibility & Inclusion
 

@@ -11,6 +11,8 @@ Craftly is a browser-only visual design studio. Projects autosave to `localStora
 - Smart layout: page-edge and center snapping guides, fit-to-screen zoom and keyboard nudging.
 - Text: editable text boxes, headings, subheadings, body styles, font pairings, font family, size, color, weight, italic, underline, case, alignment, bullets, letter spacing and line height.
 - Elements: lines, arrows, 22 geometric shapes, editable SVG illustrations, stickers and generated photo materials.
+- Generated element pipeline: one prompt creates a coordinated four-item sprite sheet, the browser cuts it into individual transparent assets, and only user-chosen options enter the persistent IndexedDB library.
+- Asset imports: PNG, JPEG, WebP and SVG files up to 5 MB can be added to the reusable library; imported SVG is treated as an image instead of executable markup.
 - Backgrounds: solid colors, curated gradients, grid paper and full-canvas photo backgrounds.
 - Charts: editable bar, donut and line charts plus stat cards.
 - Image tools: brightness, contrast, saturation and blur controls; one-click auto enhance; local U2Net subject segmentation with a color-removal fallback; four-part layer splitting; phone and laptop mockups.
@@ -36,6 +38,12 @@ Add editable illustrations to `GRAPHICS` with a unique name and an SVG using `vi
 ## Storage notes
 
 Projects use the `craftly:projects` local-storage key and retain up to 40 saved designs. Clearing site data removes them. There is no account sync or backend collaboration layer.
+
+Chosen generated assets use the `craftly-assets` IndexedDB database. Each record stores its batch, prompt, provider model, creation time, dimensions and origin. Unselected generation drafts are not persisted.
+
+## Generation server
+
+Run `server.py` with `OPENAI_API_KEY` set to enable `/api/generate-elements`. The key never reaches browser JavaScript. The endpoint validates prompt length, caps request bodies, rate-limits by client address and returns no-store responses. `OPENAI_IMAGE_MODEL` defaults to `gpt-image-2` and can be pinned through the environment.
 
 ## Current limitations
 

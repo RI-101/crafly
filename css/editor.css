@@ -105,6 +105,22 @@
 }
 .shape-cell:hover { background: var(--chrome-3); transform: translateY(-1px); }
 .shape-cell svg { width: 100%; height: 100%; }
+.element-generator { padding:12px;border:1px solid var(--chrome-border);border-radius:14px;background:linear-gradient(145deg,var(--chrome-2),var(--chrome-1));margin-bottom:16px; }
+.generator-heading { display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px;color:var(--chrome-ink);font-size:13px;font-weight:700; }
+.generator-heading small { color:var(--chrome-ink-2);font-size:10.5px;font-weight:500; }
+.generator-input { display:flex;gap:7px; }
+.generator-input input { min-width:0;flex:1;height:38px;border:1px solid var(--chrome-border);border-radius:9px;padding:0 10px;background:var(--chrome-3);color:var(--chrome-ink);outline:none;font-size:12.5px; }
+.generator-input input:focus { border-color:var(--select); }
+.generator-input button { height:38px;padding:0 12px;border-radius:9px;background:var(--accent-strong);color:#fff;font-size:12px;font-weight:700; }
+.generator-input button:disabled { opacity:.55;cursor:wait; }
+.generator-status { min-height:18px;margin-top:8px;color:var(--chrome-ink-2);font-size:11px;line-height:1.4; }
+.generated-grid { display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px; }
+.generated-card { position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--chrome-3);border:1px solid var(--chrome-border); }
+.generated-card:hover { border-color:var(--select); }
+.generated-card img { width:100%;height:100%;object-fit:contain;display:block; }
+.generated-card span { position:absolute;right:6px;bottom:6px;padding:4px 7px;border-radius:6px;background:rgb(15 18 28 / .82);color:#fff;font-size:10px;font-weight:700;opacity:0;transition:opacity var(--t-fast); }
+.generated-card:hover span { opacity:1; }
+.saved-elements { margin-bottom:16px; }
 
 .photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .photo-cell { border-radius: var(--r-md); overflow: hidden; aspect-ratio: 4/3; }

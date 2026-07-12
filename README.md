@@ -5,12 +5,13 @@ A browser-only visual design studio with templates, multi-page editing, direct m
 ## Run locally
 
 ```bash
-python3 -m http.server 4173
+export OPENAI_API_KEY="your-key" # optional; enables element generation
+python3 server.py
 ```
 
 Open `http://localhost:4173`.
 
-No build step or backend is required. Project data and uploaded images stay in browser storage.
+No build step is required. Projects and uploaded images stay in browser storage. The small Python server keeps API credentials off the client and proxies element-generation requests.
 
 ## Documentation
 
